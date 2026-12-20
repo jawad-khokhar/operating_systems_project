@@ -1,7 +1,7 @@
 CXX := g++
 CXXFLAGS := -std=c++20 -Wall -Wextra -O2 -pthread -Iinclude
 TARGET := http_server
-SRCS := src/main.cpp src/thread_pool.cpp src/http_parser.cpp src/server.cpp src/http_handler.cpp
+SRCS := src/thread_pool.cpp src/http_parser.cpp src/http_handler.cpp src/net_server.cpp
 OBJS := $(SRCS:.cpp=.o)
 
 all: $(TARGET)
