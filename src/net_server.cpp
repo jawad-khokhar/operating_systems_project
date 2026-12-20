@@ -11,7 +11,30 @@
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <unistd.h>
-#include "thread_pool.h"
+#include "thread_pool.hpp"
+#include "http_handler.h"
+#include <memory>
+
+namespace {
+std::unique_ptr<ThreadPool> g_pool;
+}
+
+static void pool_init(int threads) {
+    if (threads < 1) threads = 4;
+    g_pool = std::make_unique<ThreadPool>(static_cast<std::size_t>(threads));
+}
+
+static void pool_submit(int client_fd, const char* path) {
+    std::string req_path = path ? path : "/";
+    g_pool->enqueue([client_fd, req_path]() {
+        handle_request(client_fd, req_path);
+        close(client_fd);
+    });
+}
+
+static void pool_shutdown() {
+    g_pool.reset();
+}
 
 static volatile std::sig_atomic_t running = 1;
 
@@ -40,6 +63,7 @@ static bool parse(const std::string& line, std::string& path) {
 
 int net_server_main(int argc, char* argv[]) {
     int threads = (argc > 1 && std::atoi(argv[1]) > 0) ? std::atoi(argv[1]) : 4;
+    if (threads > 32) threads = 32;
 
     signal(SIGPIPE, SIG_IGN);
     struct sigaction sa{};                       // no SA_RESTART: accept() wakes on Ctrl+C
@@ -59,6 +83,7 @@ int net_server_main(int argc, char* argv[]) {
         return 1;
     }
 
+    http_set_doc_root("www");
     pool_init(threads);
     std::cout << "Server running on http://localhost:8080 with " << threads
               << " worker threads (Ctrl+C to stop)" << std::endl;
@@ -91,4 +116,9 @@ int net_server_main(int argc, char* argv[]) {
     std::cout << "\nShutting down..." << std::endl;
     close(fd);
     pool_shutdown();
+    return 0;
+}
+
+int main(int argc, char* argv[]) {
+    return net_server_main(argc, argv);
 }
